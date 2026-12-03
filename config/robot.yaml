@@ -1,0 +1,77 @@
+# Unitree G1-D + Dex1-1 + RealSense D435i: the robot as seen by the control code, identical in simulation
+# and on the real robot. Deployment settings (DDS domain, network interface, camera serial / USB port) are
+# NOT here: see config/sim.yaml and config/real.yaml.
+#
+# Sources: Innocate's integration notes (docs/innocate/), Unitree's URDF (assets/g1_d_description).
+
+urdf: assets/g1_d_description/g1_d_with_dex1_1.urdf
+
+dds:
+  lowstate_topic: rt/lowstate      # unitree_hg LowState_, published by the robot
+  lowcmd_topic: rt/lowcmd          # unitree_hg LowCmd_, written by our bridge (pont)
+  num_motors: 35
+  bridge_rate_hz: 250              # Innocate's bridge rate
+  lowstate_stale_s: 0.5            # no rt/lowstate for that long -> the bridge holds its last command
+  max_tracking_error: 0.4          # rad, measured vs commanded (not grippers): beyond -> fault, command frozen
+  arm_limit_margin: 0.2            # rad, a measured start position further outside the limits is refused
+
+# Motor slots of rt/lowcmd / rt/lowstate. Only these may be commanded (Innocate's rules): arms, waist yaw,
+# grippers. Base and lift column are commanded by another message: NEVER from this code.
+# kp / kd: Innocate's values, do not increase. limits: commanded positions are clipped to them (rad).
+# max_speed: rate limit of the bridge (rad/s).
+motors:
+  12: {joint: torso_Joint,                kp: 180, kd: 2.6,  limits: [-2.6, 2.6],   max_speed: 0.5}   # waist yaw
+  15: {joint: left_shoulder_pitch_joint,  kp: 80,  kd: 3.0,  limits: [-3.0, 2.6],   max_speed: 0.5}
+  16: {joint: left_shoulder_roll_joint,   kp: 80,  kd: 3.0,  limits: [-1.5, 2.2],   max_speed: 0.5}
+  17: {joint: left_shoulder_yaw_joint,    kp: 80,  kd: 3.0,  limits: [-2.5, 2.5],   max_speed: 0.5}
+  18: {joint: left_elbow_joint,           kp: 80,  kd: 3.0,  limits: [-1.0, 2.0],   max_speed: 0.5}
+  19: {joint: left_wrist_roll_joint,      kp: 40,  kd: 1.5,  limits: [-1.9, 1.9],   max_speed: 1.0}
+  20: {joint: left_wrist_pitch_joint,     kp: 40,  kd: 1.5,  limits: [-1.5, 1.5],   max_speed: 1.0}
+  21: {joint: left_wrist_yaw_joint,       kp: 40,  kd: 1.5,  limits: [-1.5, 1.5],   max_speed: 1.0}
+  22: {joint: right_shoulder_pitch_joint, kp: 80,  kd: 3.0,  limits: [-3.0, 2.6],   max_speed: 0.5}
+  23: {joint: right_shoulder_roll_joint,  kp: 80,  kd: 3.0,  limits: [-2.2, 1.5],   max_speed: 0.5}
+  24: {joint: right_shoulder_yaw_joint,   kp: 80,  kd: 3.0,  limits: [-2.5, 2.5],   max_speed: 0.5}
+  25: {joint: right_elbow_joint,          kp: 80,  kd: 3.0,  limits: [-1.0, 2.0],   max_speed: 0.5}
+  26: {joint: right_wrist_roll_joint,     kp: 40,  kd: 1.5,  limits: [-1.9, 1.9],   max_speed: 1.0}
+  27: {joint: right_wrist_pitch_joint,    kp: 40,  kd: 1.5,  limits: [-1.5, 1.5],   max_speed: 1.0}
+  28: {joint: right_wrist_yaw_joint,      kp: 40,  kd: 1.5,  limits: [-1.5, 1.5],   max_speed: 1.0}
+  31: {joint: left_dex1_finger_joint_1,   kp: 5,   kd: 0.05, limits: [0.0, 5.2],    max_speed: 2.0, gripper: true}
+  33: {joint: right_dex1_finger_joint_1,  kp: 5,   kd: 0.05, limits: [0.0, 5.2],    max_speed: 2.0, gripper: true}
+# Gains of the slots we do not drive but must still fill in every rt/lowcmd (Innocate's example bridge):
+# 300 / 3 everywhere except slots 4 and 10 (80 / 3). Their position stays the measured one.
+default_gains: {kp: 300, kd: 3.0}
+other_gains:
+  4:  {kp: 80, kd: 3.0}
+  10: {kp: 80, kd: 3.0}
+
+# Dex1 gripper: motor angle 0 rad = closed, 5.2 rad = open (never more). The URDF models the fingers as
+# prismatic joints 0..0.041 m. Linear map assumed: TO CHECK on the robot.
+gripper:
+  motor_open: 5.2
+  finger_open: 0.041   # m per finger
+
+# Joints held by the robot itself (not commandable here). Their value in the simulation is set by the
+# scenario (config/sim.yaml); on the robot they are whatever Innocate set them to.
+fixed_joints:
+  lift: [LZ_mt_Joint, LZ_it_Joint]
+  waist_pitch: Yaw_Joint
+
+# RealSense D435i mounted at the top of the torso, looking at the table, tilted down.
+# Camera -> body transform: THE single place where it is set. Used by the grasp planning
+# (g1d_control.transforms.camera_in_parent) and by the simulator to place its camera.
+# xyz: colour optical centre in `parent` (m); rpy: orientation of the camera body in `parent` with the
+# link convention x forward / y left / z up (URDF fixed-axis rpy, rad; pitch > 0 = looking down).
+# PLACEHOLDER: to measure / calibrate on the robot.
+camera:
+  model: D435i
+  parent: torso_link
+  xyz: [0.105, 0.0, 0.25]
+  rpy: [0.0, 0.70, 0.0]     # 40 deg down
+  width: 640
+  height: 480
+  fps: 30
+  # Intrinsics used by the SIMULATION only (typical D435i colour 640x480). On the robot they are read
+  # from the device.
+  sim_intrinsics: {fx: 615.0, fy: 615.0, cx: 320.0, cy: 240.0}
+  depth_scale: 0.001        # m per depth unit (z16), D435 default
+  depth_range: [0.28, 3.0]  # m, outside -> 0 (no measurement)

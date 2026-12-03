@@ -1,0 +1,16 @@
+# Deployment profile: the real G1-D, code running on our PC (Ethernet to the robot, IP given on site).
+# Nothing is installed or run on the robot's computers.
+# Settings below are overridable on the command line (--interface, --camera-serial, --camera-usb-port).
+target: real
+
+dds:
+  domain: 0              # the robot's domain
+  interface: eth0        # TO SET: `ip -brief link` on our PC
+
+camera:
+  source: realsense
+  # Which D435i: by serial number (most robust) or by USB port (`python scripts/list_cameras.py`).
+  # Both empty: the only RealSense connected (error if there are several).
+  serial: ""
+  usb_port: ""
+  align_depth_to_color: true

@@ -1,0 +1,14 @@
+# scripts/check_arm.py: connection check. The right arm comes into the camera's view, stays, and goes back.
+# Joint positions of the right arm (slots 22..28, rad), reached one after the other at the bridge's speed
+# limits, then in reverse order back to the start pose. Checked in simulation (lift at 0, table 6 cm in
+# front of the base): every point of the arm stays >= 7 cm above the table and the crate.
+arm_slots: [22, 23, 24, 25, 26, 27, 28]
+waypoints:
+  - [0.0, -1.2, 0.0, 0.3, 0.0, 0.0, 0.0]    # arm out to the side, at shoulder height
+  - [-0.4, -0.8, 0.8, -0.4, 0.0, 0.0, 0.0]  # hand in front of the camera, ~15 cm above the crate
+# The path above is only valid from the rest pose: refuse to move if the measured start is further away.
+expected_start: [0.09, 0.0, -0.2, 1.35, -0.19, 0.05, 0.05]
+start_tolerance: 0.35      # rad, per joint
+arrival_tolerance: 0.15    # rad, measured vs commanded once the command has arrived
+hold_s: 3.0                # time spent in front of the camera
+camera_timeout_s: 1.0      # no image for that long -> abort

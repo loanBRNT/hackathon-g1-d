@@ -1,0 +1,23 @@
+# Deployment profile: MuJoCo simulator on this PC. Never talks to the robot:
+# loopback interface + DDS domain != 0 (the robot listens on domain 0).
+target: sim
+
+dds:
+  domain: 1
+  interface: lo
+
+camera:
+  source: sim
+  endpoint: tcp://127.0.0.1:5555   # the simulator publishes the D435i stream here
+
+sim:
+  scene: sim/mjcf/scene_table_box.xml
+  realtime: true
+  lowstate_rate_hz: 500
+  camera_fps: 30
+  depth_noise: true
+  lift_height: 0.0       # m (0..0.42), held by the robot, not commandable
+  waist_pitch: 0.0       # rad, held by the robot, not commandable
+  # Like the robot (Innocate): without rt/lowcmd for ~0.3 s the motors are released and the arms fall.
+  idle: "off"            # without rt/lowcmd: motors off (off), or hold the pose (hold, not the robot's behaviour)
+  lowcmd_timeout_s: 0.3

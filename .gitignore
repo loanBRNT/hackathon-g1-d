@@ -1,0 +1,28 @@
+# Allow-list: only the code that talks to the robot is pushed (what Innocate reviews).
+# Simulator, tests, URDF/meshes, grasp planning (not used yet) and notes stay local: see docs/DEV.md.
+/*
+!/.gitignore
+!/README.md
+!/pyproject.toml
+
+!/config/
+/config/*
+!/config/robot.yaml
+!/config/real.yaml
+!/config/sim.yaml
+!/config/check_arm.yaml
+
+!/src/
+/src/*
+!/src/g1d_control/
+/src/g1d_control/grasp.py
+/src/g1d_control/transforms.py
+
+!/scripts/
+
+!/tools/
+/tools/*
+!/tools/setup_env.sh
+
+__pycache__/
+*.egg-info/
