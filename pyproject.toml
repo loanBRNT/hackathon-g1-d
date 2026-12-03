@@ -3,12 +3,11 @@ name = "g1d-box-pick"
 version = "0.1.0"
 description = "Box pick-up with a Unitree G1-D: control code (our PC, DDS over Ethernet) + MuJoCo simulator speaking the same DDS"
 requires-python = ">=3.10"
-# g1d_control. unitree_sdk2py is installed by tools/setup_env.sh (pinned clone).
-dependencies = ["numpy", "pyyaml", "pyzmq", "opencv-python"]
+# Exact versions, including the pinned Unitree SDK: requirements.txt (installed by tools/setup_env.sh).
+dependencies = ["numpy", "pyyaml", "pyzmq", "opencv-python", "pyrealsense2"]
 
 [project.optional-dependencies]
-robot = ["pyrealsense2"]                               # D435i on a USB port of our PC
-sim = ["mujoco>=3.3", "imageio", "pytest", "pyrealsense2"]
+sim = ["mujoco==3.17.0", "imageio==2.38.0", "pytest==9.2.0"]   # development only
 
 [build-system]
 requires = ["setuptools>=68"]

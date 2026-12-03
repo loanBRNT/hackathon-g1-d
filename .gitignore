@@ -3,6 +3,8 @@
 /*
 !/.gitignore
 !/README.md
+!/DEMANDE-DE-REVIEW.md
+!/requirements.txt
 !/pyproject.toml
 
 !/config/

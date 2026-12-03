@@ -18,7 +18,9 @@ scripts/check_connection.py  LECTURE SEULE : état du robot + caméra, verdict P
 scripts/view_camera.py       LECTURE SEULE : affiche couleur + profondeur
 scripts/list_cameras.py      LECTURE SEULE : RealSense branchées (n° de série, port USB)
 scripts/check_arm.py         BOUGE LE BRAS (avec --send) : bras droit devant la caméra, puis retour
-tools/setup_env.sh           installation (venv local, SDK Unitree à un commit figé)
+tools/setup_env.sh           installation (venv local, versions exactes de requirements.txt)
+requirements.txt             dépendances, versions exactes
+DEMANDE-DE-REVIEW.md         demande de relecture
 ```
 
 Les programmes en lecture seule ne créent aucun émetteur DDS : ils ne peuvent pas faire bouger le robot.
@@ -26,10 +28,10 @@ Les programmes en lecture seule ne créent aucun émetteur DDS : ils ne peuvent 
 ## Installation
 
 ```bash
-./tools/setup_env.sh --robot && source .venv/bin/activate
+./tools/setup_env.sh && source .venv/bin/activate
 ```
-Ubuntu, Python 3.10. Le SDK Unitree est cloné à un commit figé dans `third_party/` et installé en éditable
-(un `pip install git+…` perd ses bibliothèques CRC).
+Ubuntu 24.04, Python 3.10. Versions exactes dans `requirements.txt` ; le SDK Unitree y est figé à un commit et
+installé en éditable (un `pip install git+…` simple perd sa bibliothèque CRC).
 
 ## Le jour J
 
@@ -61,7 +63,7 @@ L'image avant / pendant est enregistrée dans `outputs/check_arm/`.
 | Caméra sans image pendant 1 s | idem | 2 |
 | Une articulation à plus de 0,4 rad de sa commande (bras bloqué, poussé) | la commande du bras prend la position mesurée (le moteur cesse de pousser), puis retour comme ci-dessus | 2 |
 | Robot muet (`rt/lowstate` absent 0,5 s) | le pont continue d'envoyer la dernière commande (le bras tient) ; le retour ne peut pas se terminer : au bout du délai prévu pour l'étape de retour en cours (temps de trajet + 2 s), arrêt de l'envoi | 2 |
-| Deuxième Ctrl-C pendant le retour | arrêt de l'envoi immédiat | 2 |
+| Ctrl-C pendant le retour | le retour continue (message) ; le deuxième Ctrl-C du lancement arrête l'envoi immédiatement, et le robot relâche alors les moteurs là où ils sont | inchangé |
 
 Après l'arrêt de l'envoi, le robot relâche ses moteurs en ~0,3 s : revenu à sa pose de repos, le bras ne fait
 que s'y poser.

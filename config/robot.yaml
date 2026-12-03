@@ -2,9 +2,8 @@
 # and on the real robot. Deployment settings (DDS domain, network interface, camera serial / USB port) are
 # NOT here: see config/sim.yaml and config/real.yaml.
 #
-# Sources: Innocate's integration notes (docs/innocate/), Unitree's URDF (assets/g1_d_description).
-
-urdf: assets/g1_d_description/g1_d_with_dex1_1.urdf
+# Sources: Innocate's integration notes and example bridge; joint limits from Unitree's URDF
+# (unitreerobotics/unitree_ros, robots/g1_d_description/g1_d_with_dex1_1.urdf).
 
 dds:
   lowstate_topic: rt/lowstate      # unitree_hg LowState_, published by the robot

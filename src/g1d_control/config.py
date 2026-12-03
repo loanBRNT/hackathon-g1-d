@@ -11,7 +11,6 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = PROJECT_ROOT / "config"
 ROBOT_CONFIG = CONFIG_DIR / "robot.yaml"
-TASK_CONFIG = CONFIG_DIR / "task.yaml"
 PROFILES = {"sim": CONFIG_DIR / "sim.yaml", "real": CONFIG_DIR / "real.yaml"}
 
 
@@ -32,12 +31,6 @@ class Motor:
 
 
 def load_robot_config(path: str | Path = ROBOT_CONFIG) -> dict[str, Any]:
-    cfg = yaml.safe_load(Path(path).read_text())
-    cfg["urdf"] = str((PROJECT_ROOT / cfg["urdf"]).resolve())
-    return cfg
-
-
-def load_task_config(path: str | Path = TASK_CONFIG) -> dict[str, Any]:
     return yaml.safe_load(Path(path).read_text())
 
 

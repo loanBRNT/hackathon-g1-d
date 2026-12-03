@@ -14,7 +14,8 @@ Exit code and behaviour:
      silent (robot not responding) or a joint not following its command (bridge fault). The arm goes back
      through the waypoints already reached, in reverse order, to its start pose, then publishing stops.
      While rt/lowstate is silent the bridge holds its last command; if the way back does not end within its
-     timeout, publishing stops anyway. A second Ctrl-C during the way back stops publishing at once.
+     timeout, publishing stops anyway.
+  Ctrl-C during the way back does not stop it; the second Ctrl-C of the run stops publishing at once.
 Once publishing stops, the robot releases its motors after ~0.3 s: the arm, back at its rest pose, settles.
 """
 
@@ -98,6 +99,23 @@ def go_to(bridge: LowCmdBridge, target: dict[int, float], monitor: Monitor, tole
         time.sleep(0.02)
 
 
+def go_back(bridge: LowCmdBridge, targets: list[dict[int, float]], interrupts: int) -> None:
+    """Way back through `targets`. Ctrl-C does not stop it: only the second Ctrl-C of the run does."""
+    i = 0
+    while i < len(targets):
+        try:
+            if not bridge.move_to(targets[i], timeout=travel_time(bridge, targets[i]), even_after_fault=True):
+                print("[check] way back not completed: stopping anyway", flush=True)
+                return
+            i += 1
+        except KeyboardInterrupt:
+            interrupts += 1
+            if interrupts >= 2:
+                print("[check] second interrupt: stopping now (the robot releases the motors)", flush=True)
+                return
+            print("[check] going back to the start pose: Ctrl-C again to stop publishing now", flush=True)
+
+
 def save_rgb(name: str, frame: RgbdFrame) -> Path:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUTPUT_DIR / f"{name}.png"
@@ -152,13 +170,13 @@ def main() -> int:
     # ---- motion
     monitor = Monitor(bridge, camera, check["camera_timeout_s"], slots)
     reached: list[dict[int, float]] = []
-    status = 0
+    status, interrupts = 0, 0
     bridge.start()
     try:
         for i, waypoint in enumerate(waypoints, 1):
             go_to(bridge, waypoint, monitor, check["arrival_tolerance"])
             reached.append(waypoint)
-            print(f"[check] waypoint {i}/{len(waypoints)} reached")
+            print(f"[check] waypoint {i}/{len(waypoints)} reached", flush=True)
         end = time.monotonic() + check["hold_s"]
         while time.monotonic() < end:
             monitor.check()
@@ -170,16 +188,11 @@ def main() -> int:
             print(f"[check] {'OK' if seen > 0.05 else 'WARNING'}: image changed on {seen:.0%} (arm in view?); "
                   f"images: {save_rgb('before', before)}, {save_rgb('at_pose', monitor.frame)}")
     except (Abort, KeyboardInterrupt) as e:
-        print(f"[check] ABORT: {e or 'interrupted'}: going back to the start pose", flush=True)
+        interrupts += isinstance(e, KeyboardInterrupt)
+        print(f"[check] ABORT: {str(e) or 'interrupted'}: going back to the start pose", flush=True)
         status = 2
     finally:
-        try:
-            for target in [*reversed(reached), start]:
-                if not bridge.move_to(target, timeout=travel_time(bridge, target), even_after_fault=True):
-                    print("[check] way back not completed: stopping anyway")
-                    break
-        except KeyboardInterrupt:
-            print("[check] second interrupt: stopping now")
+        go_back(bridge, [*reversed(reached), start], interrupts)
         bridge.stop()
         camera.stop()
         print(f"[check] publishing stopped ({bridge.published_count} commands, worst period "
