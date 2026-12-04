@@ -1,6 +1,6 @@
 """RealSense D435i on a USB port of our PC, selected by serial number or by USB port.
 
-    python scripts/list_cameras.py      # serial numbers and USB ports of the connected RealSense
+python scripts/list_cameras.py      # serial numbers and USB ports of the connected RealSense
 """
 
 from __future__ import annotations
@@ -14,6 +14,8 @@ from .base import RgbdCamera, RgbdFrame
 
 @dataclass(frozen=True)
 class DeviceInfo:
+    """A connected RealSense."""
+
     serial: str
     name: str
     usb_port: str       # physical port path, e.g. ".../usb2/2-1/2-1.3/...": matched by substring
@@ -22,6 +24,7 @@ class DeviceInfo:
 
 
 def list_devices() -> list[DeviceInfo]:
+    """RealSense cameras connected to this machine."""
     import pyrealsense2 as rs
 
     def info(dev: rs.device, key: rs.camera_info) -> str:
@@ -49,8 +52,11 @@ def select_device(devices: list[DeviceInfo], serial: str = "", usb_port: str = "
 
 
 class RealSenseCamera(RgbdCamera):
+    """D435i on a USB port of this machine: colour + depth aligned to colour, device intrinsics."""
+
     def __init__(self, serial: str = "", usb_port: str = "", width: int = 640, height: int = 480, fps: int = 30,
                  align_depth_to_color: bool = True):
+        """Configure the camera (opened by `start`): selection by serial or USB port, stream format."""
         self.serial, self.usb_port = serial, usb_port
         self.width, self.height, self.fps = width, height, fps
         self.align_depth_to_color = align_depth_to_color
@@ -61,6 +67,7 @@ class RealSenseCamera(RgbdCamera):
         self._K: np.ndarray | None = None
 
     def start(self) -> None:
+        """Select the device and start colour + depth."""
         import pyrealsense2 as rs
 
         self.device = select_device(list_devices(), self.serial, self.usb_port)
@@ -78,6 +85,7 @@ class RealSenseCamera(RgbdCamera):
         self._align = rs.align(rs.stream.color) if self.align_depth_to_color else None
 
     def read(self, timeout: float = 1.0) -> RgbdFrame:
+        """Latest frames, depth aligned to colour."""
         assert self._pipeline is not None, "start() first"
         frames = self._pipeline.wait_for_frames(int(timeout * 1000))  # raises RuntimeError on timeout
         if self._align is not None:
@@ -90,6 +98,7 @@ class RealSenseCamera(RgbdCamera):
                          source=f"realsense:{self.device.serial}")
 
     def stop(self) -> None:
+        """Stop the streams."""
         if self._pipeline is not None:
             self._pipeline.stop()
             self._pipeline = None

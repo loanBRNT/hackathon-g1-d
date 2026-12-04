@@ -1,30 +1,23 @@
-# Allow-list: only the code that talks to the robot is pushed (what Innocate reviews).
-# Simulator, tests, URDF/meshes, grasp planning (not used yet) and notes stay local: see docs/DEV.md.
+# Allow-list: what is pushed. Robot code, configuration, simulator and tests (to replay the proofs),
+# pose service sources and crate model. Not pushed: FoundationPose weights (NVIDIA licence, 247 MB),
+# outputs, virtual environments, Innocate's documents.
 /*
 !/.gitignore
 !/README.md
 !/DEMANDE-DE-REVIEW.md
 !/requirements.txt
 !/pyproject.toml
-
 !/config/
-/config/*
-!/config/robot.yaml
-!/config/real.yaml
-!/config/sim.yaml
-!/config/check_arm.yaml
-
 !/src/
-/src/*
-!/src/g1d_control/
-/src/g1d_control/grasp.py
-/src/g1d_control/transforms.py
-
 !/scripts/
-
+!/tests/
+!/sim/
+!/assets/
 !/tools/
-/tools/*
-!/tools/setup_env.sh
+!/perception/
+/perception/weights/
 
 __pycache__/
 *.egg-info/
+.pytest_cache/
+MUJOCO_LOG.TXT

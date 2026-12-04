@@ -60,6 +60,8 @@ fixed_joints:
 # (g1d_control.transforms.camera_in_parent) and by the simulator to place its camera.
 # xyz: colour optical centre in `parent` (m); rpy: orientation of the camera body in `parent` with the
 # link convention x forward / y left / z up (URDF fixed-axis rpy, rad; pitch > 0 = looking down).
+# An optional T_parent_optical 4x4 matrix overrides xyz/rpy. It maps optical camera coordinates
+# (x right, y down, z forward) into `parent`, with translation in metres.
 # PLACEHOLDER: to measure / calibrate on the robot.
 camera:
   model: D435i
@@ -69,8 +71,19 @@ camera:
   width: 640
   height: 480
   fps: 30
-  # Intrinsics used by the SIMULATION only (typical D435i colour 640x480). On the robot they are read
-  # from the device.
-  sim_intrinsics: {fx: 615.0, fy: 615.0, cx: 320.0, cy: 240.0}
+  # Pinhole intrinsics of the colour image (the depth of the robot's stream is aligned to it). The robot's
+  # stream does not publish them: PLACEHOLDER (typical D435i colour 640x480), to replace by the values of
+  # the mounted camera (s/n 243322071996, from Innocate's calibration). The simulator uses the same.
+  # A frame of another size is refused.
+  intrinsics: {fx: 615.0, fy: 615.0, cx: 320.0, cy: 240.0}
   depth_scale: 0.001        # m per depth unit (z16), D435 default
   depth_range: [0.28, 3.0]  # m, outside -> 0 (no measurement)
+
+# Arm kinematics for the IK (g1d_control.kinematics): chains from the camera's parent link to the gripper.
+kinematics:
+  urdf: assets/g1_d_description/g1_d_with_dex1_1.urdf
+  base: torso_link
+  arms:
+    left:  {slots: [15, 16, 17, 18, 19, 20, 21], gripper: 31, tip: left_dex1_base_link}
+    right: {slots: [22, 23, 24, 25, 26, 27, 28], gripper: 33, tip: right_dex1_base_link}
+  tcp_offset: [0.105, 0.0, 0.0]   # TCP between the fingertips, in the tip link (x = towards the fingers)

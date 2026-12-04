@@ -1,0 +1,28 @@
+# scripts/pick_crate.py: both grippers on the crate walls, lift, hold, open in the air, back to the start pose.
+# Grasp poses: config/task.yaml. Joint waypoints are computed by the IK before anything is published.
+side_waypoint:                  # both arms out to the side at shoulder height (check_arm's waypoint 1, mirrored):
+  left:  [0.0, 1.2, 0.0, 0.3, 0.0, 0.0, 0.0]    # keeps the hands above the table on the way. Nobody within
+  right: [0.0, -1.2, 0.0, 0.3, 0.0, 0.0, 0.0]   # 1 m of the robot, left and right.
+expected_start:                 # rest pose (Unitree); the path is only checked from there
+  left:  [0.09, 0.0, 0.2, 1.35, 0.19, 0.05, -0.05]
+  right: [0.09, 0.0, -0.2, 1.35, -0.19, 0.05, 0.05]
+start_tolerance: 0.35           # rad, per joint
+above_height: 0.05              # m, first point above each pre-grasp
+lift_height: 0.05               # m
+retreat_distance: 0.08          # m, after the release: back along the approach axis, away from the crate
+hold_s: 5.0                     # crate held up
+step: 0.01                      # m, Cartesian interpolation of the approach, the grasp and the lift
+ik_tolerance: {position: 0.002, orientation_deg: 1.0}
+max_joint_step: 0.3             # rad between consecutive IK waypoints (no branch jump)
+gravity_compensation: true      # command q + tau_gravity(q) / kp: the arm ends at q (kp unchanged)
+payload_kg: 0.18                # half of the crate per gripper, during the lift and the hold
+gripper_closed: 0.0             # motor rad (Innocate: 0 = closed, 5.2 = open); the wall stops the fingers
+gripper_settle_s: 1.0
+arrival_tolerance: 0.15         # rad, measured vs commanded (arm joints)
+# Crate positions checked in simulation (column down): reachable, no contact before the jaws close, arms
+# >= 12 cm above the table. Crate centre in torso_link; x = forward. Outside: nothing is published, the
+# message says where to move the crate. Near side of the crate ~ 9 to 14 cm from the front of the base.
+crate_window:
+  x: [0.39, 0.44]       # m
+  y: [-0.04, 0.04]      # m
+  yaw_deg: 10           # crate length within +-10 deg of the robot's left-right axis

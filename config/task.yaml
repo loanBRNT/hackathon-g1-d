@@ -1,0 +1,18 @@
+# The task: hollow crate on the table, grasped by its two side walls (src/g1d_control/grasp.py).
+# Crate geometry = the CAD model of the real crate used by the perception (perception/crate_model/), also
+# rendered by the simulator. Checked by tests/test_grasp.py.
+
+crate:                         # hollow, open top, tapered walls
+  top: [0.238, 0.170]          # outer length (crate x), width (crate y) at the rim (m)
+  bottom: [0.225, 0.155]       # outer length, width at the bottom (m)
+  height: 0.103                # (m)
+  wall: 0.003                  # wall thickness (m)
+  # Crate frame: centre of the outer bounding box, x = length, y = width, z = up through the opening.
+
+grasp:                         # each gripper pinches the wall on its side, from above
+  depth: 0.0                   # TCP at the rim (m): the tilted jaws reach ~27 mm lower, on the solid band
+                               # above the handle slots; the gripper housing stays above the rim
+  pregrasp_distance: 0.10      # pre-grasp: back along the approach (m)
+  tilt_deg: 45.0               # approach leaned away from the robot (0 = vertical: out of reach, lift down)
+  wall_offset: 0.0             # along the wall from its centre (m): centred, clear of the corners
+# Checked in simulation (tests/test_pick.py): no contact of the gripper with the crate before the jaws close.

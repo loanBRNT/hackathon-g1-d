@@ -27,10 +27,12 @@ class Motor:
     gripper: bool = False
 
     def clip(self, q: float) -> float:
+        """Position clipped to the limits."""
         return min(max(q, self.lower), self.upper)
 
 
 def load_robot_config(path: str | Path = ROBOT_CONFIG) -> dict[str, Any]:
+    """Read config/robot.yaml (or `path`)."""
     return yaml.safe_load(Path(path).read_text())
 
 
@@ -44,6 +46,7 @@ def load_profile(name_or_path: str | Path) -> dict[str, Any]:
 
 
 def motors(robot_cfg: dict[str, Any]) -> dict[int, Motor]:
+    """Driven slots of config/robot.yaml, by slot number."""
     out = {}
     for slot, m in sorted(robot_cfg["motors"].items()):
         lo, hi = m["limits"]

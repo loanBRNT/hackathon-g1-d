@@ -1,16 +1,34 @@
-"""RGB-D camera: `make_camera(profile)` gives the D435i (real profile) or the simulator's stream (sim profile)."""
+"""Camera: `make_camera(profile)` gives the source named by the profile's `camera.source`."""
 
 from __future__ import annotations
 
 from typing import Any
+
+import numpy as np
 
 from .base import RgbdCamera, RgbdFrame
 
 
 def make_camera(profile: dict[str, Any], robot_cfg: dict[str, Any], *, serial: str | None = None,
                 usb_port: str | None = None) -> RgbdCamera:
-    """`serial` / `usb_port` override the profile (command line at deployment)."""
+    """Camera named by the profile's `camera.source`: robot_stream, sim or realsense.
+
+    Args:
+        profile: Deployment profile (config/sim.yaml, config/real.yaml).
+        robot_cfg: config/robot.yaml.
+        serial: RealSense serial number, overrides the profile.
+        usb_port: RealSense USB port substring, overrides the profile.
+
+    Returns:
+        The camera, not started.
+    """
     cam = profile["camera"]
+    if cam["source"] == "robot_stream":
+        from .robot_stream import RobotStreamCamera
+
+        intr, rc = robot_cfg["camera"]["intrinsics"], robot_cfg["camera"]
+        K = np.array([[intr["fx"], 0.0, intr["cx"]], [0.0, intr["fy"], intr["cy"]], [0.0, 0.0, 1.0]])
+        return RobotStreamCamera(cam["endpoint"], cam.get("depth_endpoint"), K=K, size=(rc["width"], rc["height"]))
     if cam["source"] == "sim":
         from .sim_stream import SimStreamCamera
 

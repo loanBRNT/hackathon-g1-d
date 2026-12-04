@@ -6,15 +6,21 @@ dds:
   domain: 1
   interface: lo
 
-camera:
-  source: sim
-  endpoint: tcp://127.0.0.1:5555   # the simulator publishes the D435i stream here
+camera:                          # what the control code reads: same kind of stream as on the robot
+  source: robot_stream
+  endpoint: tcp://127.0.0.1:55555
+  depth_endpoint: tcp://127.0.0.1:55565
+  min_fps: 2
 
 sim:
   scene: sim/mjcf/scene_table_box.xml
   realtime: true
   lowstate_rate_hz: 500
   camera_fps: 30
+  streams:                         # published by the simulator
+    color_jpeg: tcp://127.0.0.1:55555  # like the robot's teleimager colour stream (JPEG per message)
+    depth_zstd: tcp://127.0.0.1:55565  # like its depth stream (header + zstd z16, aligned to colour)
+    rgbd: tcp://127.0.0.1:5555         # colour + depth (development: camera source `sim`)
   depth_noise: true
   lift_height: 0.0       # m (0..0.42), held by the robot, not commandable
   waist_pitch: 0.0       # rad, held by the robot, not commandable

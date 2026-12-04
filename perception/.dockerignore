@@ -1,0 +1,6 @@
+# Only weights/, crate_model/ (mesh files) and pose_service/ are used.
+**/__pycache__
+**/*.pyc
+crate_model/*.png
+!crate_model/caisse_texture.png
+crate_model/*.npz

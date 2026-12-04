@@ -1,7 +1,7 @@
 """DDS initialisation with the safety rule of Innocate: the simulation never reaches the robot.
 
-  * profile `sim`  : domain != 0 (the robot listens on domain 0), interface `lo` (nothing leaves the PC)
-  * profile `real` : domain 0 on a real interface, only if the caller passes allow_real=True
+* profile `sim`  : domain != 0 (the robot listens on domain 0), interface `lo` (nothing leaves the PC)
+* profile `real` : domain 0 on a real interface, only if the caller passes allow_real=True
 """
 
 from __future__ import annotations

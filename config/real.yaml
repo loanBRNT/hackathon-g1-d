@@ -1,6 +1,6 @@
 # Deployment profile: the real G1-D, code running on our PC (Ethernet to the robot, IP given on site).
 # Nothing is installed or run on the robot's computers.
-# Settings below are overridable on the command line (--interface, --camera-serial, --camera-usb-port).
+# The network interface is overridable on the command line (--interface).
 target: real
 
 dds:
@@ -8,9 +8,12 @@ dds:
   interface: eth0        # TO SET: `ip -brief link` on our PC
 
 camera:
-  source: realsense
-  # Which D435i: by serial number (most robust) or by USB port (`python scripts/list_cameras.py`).
-  # Both empty: the only RealSense connected (error if there are several).
-  serial: ""
-  usb_port: ""
-  align_depth_to_color: true
+  # Colour stream that the robot already broadcasts (Unitree teleimager, JPEG over ZeroMQ): read only,
+  # the D435i stays on the robot. A few images per second are enough for the checks.
+  source: robot_stream
+  endpoint: tcp://192.168.123.164:55555        # colour (JPEG)
+  depth_endpoint: tcp://192.168.123.164:55565  # depth aligned to colour (crate localisation)
+  min_fps: 2
+  # Alternative (not used): a D435i on a USB port of our PC, unplugged from the robot by Innocate.
+  #   source: realsense
+  #   serial: ""          # or usb_port: "" (python scripts/list_cameras.py)

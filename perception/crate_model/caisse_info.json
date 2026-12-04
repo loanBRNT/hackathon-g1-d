@@ -1,0 +1,33 @@
+{
+  "params": {
+    "L_top": 238.0,
+    "W_top": 170.0,
+    "L_bot": 225.0,
+    "W_bot": 155.0,
+    "H": 103.0,
+    "t_wall": 3.0,
+    "t_floor": 6.0,
+    "R": 20.0,
+    "slot_len": 70.0,
+    "slot_h": 20.0,
+    "slot_zc": 80.0,
+    "dip_depth": 35.0,
+    "dip_len": 40.0,
+    "rgb": [
+      160,
+      72,
+      42
+    ],
+    "density": 900.0
+  },
+  "n_vertices": 3694,
+  "n_faces": 7392,
+  "watertight": true,
+  "volume_cm3": 400.8,
+  "mass_estimate_g": 361,
+  "bbox_mm": [
+    238.0,
+    170.0,
+    103.0
+  ]
+}

@@ -2,8 +2,10 @@
 
     python scripts/check_arm.py                  # simulator, dry-run: reads the robot and the camera, publishes nothing
     python scripts/check_arm.py --send           # simulator: moves the simulated arm
-    python scripts/check_arm.py --profile real --real --interface <if> --camera-serial <sn>          # robot, dry-run
-    python scripts/check_arm.py --profile real --real --interface <if> --camera-serial <sn> --send   # after review
+    python scripts/check_arm.py --profile real --real --interface <if>          # robot, dry-run
+    python scripts/check_arm.py --profile real --real --interface <if> --send   # robot, after review
+
+Waypoint 1 stretches the right arm ~60 cm to the side: nobody within 1 m on the robot's right.
 
 Motion: config/check_arm.yaml (waypoints of the right arm), at the bridge's speed limits.
 Exit code and behaviour:
@@ -31,92 +33,16 @@ import numpy as np
 import yaml
 
 from g1d_control.bridge import LowCmdBridge, LowStateReader
-from g1d_control.camera import RgbdCamera, RgbdFrame, make_camera
+from g1d_control.camera import RgbdFrame, make_camera
 from g1d_control.config import CONFIG_DIR, PROJECT_ROOT, load_profile, load_robot_config
 from g1d_control.dds import init_dds
+from g1d_control.motion import Abort, Monitor, go_back, go_to, raise_keyboard_interrupt
 
 OUTPUT_DIR = PROJECT_ROOT / "outputs/check_arm"
 
 
-class Abort(Exception):
-    pass
-
-
-def raise_keyboard_interrupt(*_) -> None:
-    raise KeyboardInterrupt  # SIGTERM handled like Ctrl-C
-
-
-class Monitor:
-    """Watches the robot, the bridge and the camera while the arm moves (`check()` raises Abort), and prints
-    the command of the arm twice a second: in dry-run, it is what would be sent."""
-
-    def __init__(self, bridge: LowCmdBridge, camera: RgbdCamera, camera_timeout_s: float, slots: list[int]):
-        self.bridge, self.camera, self.camera_timeout_s, self.slots = bridge, camera, camera_timeout_s, slots
-        self.frame: RgbdFrame | None = None
-        self._last_frame_t = self._last_print_t = time.monotonic()
-
-    def check(self) -> None:
-        if time.monotonic() - self._last_print_t >= 0.5:
-            self._last_print_t = time.monotonic()
-            command, state = self.bridge.published(), self.bridge.reader.latest()[0]
-            print("[check] command  " + " ".join(f"{s}:{command[s]:+.3f}" for s in self.slots)
-                  + "\n[check] measured " + " ".join(f"{s}:{state.motor_state[s].q:+.3f}" for s in self.slots),
-                  flush=True)
-        if self.bridge.fault:
-            raise Abort(f"bridge fault: {self.bridge.fault}")
-        if self.bridge.stale:
-            raise Abort("robot not responding (rt/lowstate silent)")
-        if not self.bridge.is_running():
-            raise Abort("bridge publishing thread stopped")
-        try:
-            self.frame, self._last_frame_t = self.camera.read(timeout=0.02), time.monotonic()
-        except (TimeoutError, RuntimeError):
-            if time.monotonic() - self._last_frame_t > self.camera_timeout_s:
-                raise Abort("camera lost") from None
-
-
-def travel_time(bridge: LowCmdBridge, target: dict[int, float]) -> float:
-    """Time for the rate-limited command to reach `target`, plus 2 s for the joints to follow."""
-    published = bridge.published()
-    return 2.0 + max(abs(q - published[s]) / bridge.motors[s].max_speed for s, q in target.items())
-
-
-def go_to(bridge: LowCmdBridge, target: dict[int, float], monitor: Monitor, tolerance: float) -> None:
-    """Command `target` (rate limited), wait for the command, then for the measured joints."""
-    end = time.monotonic() + travel_time(bridge, target)
-    bridge.set_targets(target)
-    while True:
-        monitor.check()
-        published = bridge.published()
-        done = all(abs(published[s] - q) < 1e-3 for s, q in target.items())
-        if done and bridge.send:
-            state, _ = bridge.reader.latest()
-            done = all(abs(state.motor_state[s].q - q) < tolerance for s, q in target.items())
-        if done:
-            return
-        if time.monotonic() > end:
-            raise Abort(f"target not reached in time: {target}")
-        time.sleep(0.02)
-
-
-def go_back(bridge: LowCmdBridge, targets: list[dict[int, float]], interrupts: int) -> None:
-    """Way back through `targets`. Ctrl-C does not stop it: only the second Ctrl-C of the run does."""
-    i = 0
-    while i < len(targets):
-        try:
-            if not bridge.move_to(targets[i], timeout=travel_time(bridge, targets[i]), even_after_fault=True):
-                print("[check] way back not completed: stopping anyway", flush=True)
-                return
-            i += 1
-        except KeyboardInterrupt:
-            interrupts += 1
-            if interrupts >= 2:
-                print("[check] second interrupt: stopping now (the robot releases the motors)", flush=True)
-                return
-            print("[check] going back to the start pose: Ctrl-C again to stop publishing now", flush=True)
-
-
 def save_rgb(name: str, frame: RgbdFrame) -> Path:
+    """Write the colour image to outputs/check_arm/<name>.png and return the path."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUTPUT_DIR / f"{name}.png"
     cv2.imwrite(str(path), cv2.cvtColor(frame.color, cv2.COLOR_RGB2BGR))
@@ -124,6 +50,7 @@ def save_rgb(name: str, frame: RgbdFrame) -> Path:
 
 
 def main() -> int:
+    """Run the check; returns the exit code."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--profile", default="sim")
     p.add_argument("--real", action="store_true", help="required with the real robot profile")
@@ -165,7 +92,7 @@ def main() -> int:
         camera.stop()
         return 1
     if args.send and profile["target"] == "real":
-        input("[check] Enter to start publishing (emergency stop in hand) ")
+        input("[check] Nobody within 1 m on the robot's right, emergency stop in hand? Enter to start publishing ")
 
     # ---- motion
     monitor = Monitor(bridge, camera, check["camera_timeout_s"], slots)

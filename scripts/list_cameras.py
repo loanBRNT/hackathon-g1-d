@@ -9,6 +9,7 @@ from g1d_control.camera.realsense import list_devices
 
 
 def main() -> None:
+    """Print the connected RealSense cameras."""
     devices = list_devices()
     if not devices:
         print("No RealSense found (USB cable? `lsusb | grep -i intel`, udev rules of librealsense?)")

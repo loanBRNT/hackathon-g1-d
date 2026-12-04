@@ -1,0 +1,7 @@
+# Development image of the pose service: an existing local image with FoundationPose installed in
+# /opt/CaisseFoundationPose (here g1d-foundationpose-local:gpu, same FoundationPose commit a1b694b as Dockerfile),
+# plus the X11/GL libraries open3d needs. Code and weights are mounted at run time (tools/pose_service.sh).
+#     docker build -f perception/Dockerfile.dev -t g1d-pose-dev:local perception
+FROM g1d-foundationpose-local:gpu
+RUN apt-get update && apt-get install -y --no-install-recommends libx11-6 libgl1 libegl1 libglib2.0-0 libgomp1 \
+        libsm6 libxext6 libxrender1 && rm -rf /var/lib/apt/lists/*

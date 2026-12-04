@@ -1,12 +1,13 @@
 """READ-ONLY connection check of the robot and the camera. Creates no DDS publisher: cannot move the robot.
 
     python scripts/check_connection.py                                            # simulator
-    python scripts/check_connection.py --profile real --real --interface <if> --camera-serial <sn>
+    python scripts/check_connection.py --profile real --real --interface <if>
     python scripts/check_connection.py ... --no-camera                            # robot only
 
 Checks (exit code 0 if all pass, 1 otherwise):
   rt/lowstate   received, rate, CRC valid, driven joints finite, within their limits (+ margin), not all 0
-  camera        frames received, frame rate, share of valid depth pixels
+  camera        images received, frame rate (camera.min_fps of the profile), valid depth pixels if the
+                source has depth (the robot's colour stream has none)
 Prints the measured position of every driven joint.
 """
 
@@ -28,11 +29,13 @@ MEASURE_S = 2.0
 
 
 def report(name: str, ok: bool, detail: str) -> bool:
+    """Print one check and return its result."""
     print(f"  [{'PASS' if ok else 'FAIL'}] {name:24s} {detail}", flush=True)
     return ok
 
 
 def check_robot(robot_cfg: dict) -> bool:
+    """Check rt/lowstate (subscriber only)."""
     reader = LowStateReader(robot_cfg)  # subscriber only
     try:
         reader.wait(timeout=3.0)
@@ -60,6 +63,7 @@ def check_robot(robot_cfg: dict) -> bool:
 
 
 def check_camera(profile: dict, robot_cfg: dict, serial: str | None, usb_port: str | None) -> bool:
+    """Check the images of the profile's camera."""
     try:
         with make_camera(profile, robot_cfg, serial=serial, usb_port=usb_port) as camera:
             frames = [camera.read(timeout=3.0)]
@@ -70,15 +74,19 @@ def check_camera(profile: dict, robot_cfg: dict, serial: str | None, usb_port: s
         return report("camera frames", False, repr(e))
     f = frames[-1]
     fps = (len(frames) - 1) / MEASURE_S
-    valid = float(np.mean(f.depth > 0))
-    return all([
-        report("camera frames", True, f"{f.source} {f.color.shape[1]}x{f.color.shape[0]}, fx={f.K[0, 0]:.1f}"),
-        report("camera frame rate", fps > 0.8 * robot_cfg["camera"]["fps"], f"{fps:.1f} fps"),
-        report("camera depth", valid > 0.3, f"{valid:.0%} valid pixels"),
-    ])
+    min_fps = profile["camera"].get("min_fps", 0.8 * robot_cfg["camera"]["fps"])
+    checks = [
+        report("camera frames", True, f"{f.source} {f.color.shape[1]}x{f.color.shape[0]}"),
+        report("camera frame rate", fps >= min_fps, f"{fps:.1f} fps (minimum {min_fps:g})"),
+    ]
+    if f.depth is not None:
+        valid = float(np.mean(f.depth > 0))
+        checks.append(report("camera depth", valid > 0.3, f"{valid:.0%} valid pixels"))
+    return all(checks)
 
 
 def main() -> int:
+    """Run the checks; returns the exit code."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--profile", default="sim")
     p.add_argument("--real", action="store_true", help="required with the real robot profile")

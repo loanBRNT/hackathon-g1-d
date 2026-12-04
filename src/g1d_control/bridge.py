@@ -37,6 +37,11 @@ class LowStateReader:
     """Keeps the latest rt/lowstate. Read-only: cannot move the robot."""
 
     def __init__(self, robot_cfg: dict[str, Any]):
+        """Subscribe to rt/lowstate (DDS must be initialised).
+
+        Args:
+            robot_cfg: config/robot.yaml.
+        """
         self._lock = threading.Lock()
         self._msg: LowState_ | None = None
         self._stamp = 0.0
@@ -57,6 +62,17 @@ class LowStateReader:
             return self._msg, time.monotonic() - self._stamp
 
     def wait(self, timeout: float = 3.0) -> LowState_:
+        """Wait for the first rt/lowstate.
+
+        Args:
+            timeout: Seconds.
+
+        Returns:
+            The latest message.
+
+        Raises:
+            TimeoutError: Nothing received.
+        """
         end = time.monotonic() + timeout
         while True:
             msg, _ = self.latest()
@@ -68,9 +84,16 @@ class LowStateReader:
 
 
 class LowCmdBridge:
+    """Publishes rt/lowcmd at a fixed rate from targets set by the application (see the module docstring)."""
+
     def __init__(self, robot_cfg: dict[str, Any], *, send: bool = False, reader: LowStateReader | None = None):
-        """DDS must be initialised (g1d_control.dds.init_dds). Nothing is published before `arm()`,
-        and never without send=True."""
+        """Create the bridge (DDS must be initialised). Nothing is published before `arm()`.
+
+        Args:
+            robot_cfg: config/robot.yaml.
+            send: Publish for real. False (default): dry-run, no rt/lowcmd writer is even created.
+            reader: rt/lowstate reader to share (one per process), created if None.
+        """
         dds = robot_cfg["dds"]
         self.cfg = robot_cfg
         self.send = send
@@ -92,8 +115,10 @@ class LowCmdBridge:
         self._armed = False
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
-        self._pub = ChannelPublisher(dds["lowcmd_topic"], LowCmd_)
-        self._pub.Init()
+        self._pub: ChannelPublisher | None = None  # dry-run: no rt/lowcmd writer declared on the network
+        if send:
+            self._pub = ChannelPublisher(dds["lowcmd_topic"], LowCmd_)
+            self._pub.Init()
         self._msg = unitree_hg_msg_dds__LowCmd_()
         self._crc = CRC()
 
@@ -122,6 +147,11 @@ class LowCmdBridge:
         return dict(self._start_pose)
 
     def start(self) -> None:
+        """Start the publishing thread.
+
+        Raises:
+            RuntimeError: arm() was not called.
+        """
         if not self._armed:
             raise RuntimeError("arm() first: the command must start from the measured pose")
         self._stop.clear()
@@ -136,20 +166,32 @@ class LowCmdBridge:
             self._targets.update(clipped)
 
     def published(self) -> dict[int, float]:
+        """Last published position of each driven slot."""
         with self._lock:
             return dict(self._published)
 
     @property
     def start_pose(self) -> dict[int, float]:
+        """Measured position of each driven slot when armed."""
         return dict(self._start_pose)
 
     def is_running(self) -> bool:
+        """True while the publishing thread runs."""
         return self._thread is not None and self._thread.is_alive()
 
     def move_to(self, targets: dict[int, float], timeout: float, *, tol: float = 1e-3,
                 even_after_fault: bool = False) -> bool:
-        """Set targets and wait until the published command reaches them. False on timeout, or on a fault
-        unless even_after_fault (exit sequence: the watchdog still freezes a joint that does not follow)."""
+        """Set targets and wait until the published command reaches them.
+
+        Args:
+            targets: Slot -> position (clipped to its limits).
+            timeout: Seconds.
+            tol: Tolerance on the published command (rad).
+            even_after_fault: Keep moving after a fault (exit sequence).
+
+        Returns:
+            True when reached; False on timeout, stopped thread, or a fault unless even_after_fault.
+        """
         self.set_targets(targets)
         goal = {s: self.motors[s].clip(q) for s, q in targets.items()}
         end = time.monotonic() + timeout
@@ -173,7 +215,7 @@ class LowCmdBridge:
             now = time.monotonic()
             self.worst_period_s = max(self.worst_period_s, now - last)
             last = now
-            next_t += self.period
+            next_t = max(next_t + self.period, time.monotonic())  # late: no burst of catch-up cycles
             time.sleep(max(0.0, next_t - time.monotonic()))
 
     def _step(self) -> None:
@@ -192,7 +234,7 @@ class LowCmdBridge:
                 self._published[slot] = q
                 self._msg.motor_cmd[slot].q = q
         self._msg.crc = self._crc.Crc(self._msg)
-        if self.send:
+        if self._pub is not None:
             self._pub.Write(self._msg)
         self.published_count += 1
 

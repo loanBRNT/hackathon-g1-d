@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Box pick-up with a Unitree G1-D: control code (our PC, DDS over Ethernet) + MuJoCo simulator speaking the same DDS"
 requires-python = ">=3.10"
 # Exact versions, including the pinned Unitree SDK: requirements.txt (installed by tools/setup_env.sh).
-dependencies = ["numpy", "pyyaml", "pyzmq", "opencv-python", "pyrealsense2"]
+dependencies = ["numpy", "pyyaml", "pyzmq", "opencv-python", "pyrealsense2", "zstandard"]
 
 [project.optional-dependencies]
 sim = ["mujoco==3.17.0", "imageio==2.38.0", "pytest==9.2.0"]   # development only
@@ -18,3 +18,19 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+# Offline CAD generator of the crate model (not run with the robot nor by the service).
+extend-exclude = ["perception/crate_model"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "SIM", "I", "D"]
+pydocstyle.convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Development only (not run against the robot): docstrings not required.
+"tests/*" = ["D"]
+"src/g1d_sim/*" = ["D"]
+"tools/*" = ["D"]

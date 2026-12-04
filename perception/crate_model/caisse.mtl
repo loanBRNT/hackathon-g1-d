@@ -1,0 +1,8 @@
+newmtl caisse
+Ka 0 0 0
+Kd 0.6275 0.2824 0.1647
+Ks 0 0 0
+Ns 1
+d 1
+illum 1
+map_Kd caisse_texture.png
